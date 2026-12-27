@@ -85,23 +85,38 @@ class Game:
         self.soundButton = PlayPauseButton(sound_btn, sound_btn_off, 90, self.height - 85)
 
     def gen_enemies(self):
-        """
-        generate the next enemy or enemies to show
-        :return: enemy
-        """
-        if sum(self.current_wave) == 0:
-            if len(self.enemys) == 0:
-                self.wave += 1
-                self.current_wave = waves[self.wave]
-                self.pause = True
-                self.playPauseButton.paused = self.pause
-        else:
-            wave_enemies = [Scorpion(), Wizard(), Club(), Sword()]
-            for x in range(len(self.current_wave)):
-                if self.current_wave[x] != 0:
-                    self.enemys.append(wave_enemies[x])
-                    self.current_wave[x] = self.current_wave[x] - 1
-                    break
+        """Spawn one enemy, returning True only when all waves are cleared."""
+        for index, count in enumerate(self.current_wave):
+            if count:
+                enemy_type = (Scorpion, Wizard, Club, Sword)[index]
+                self.enemys.append(enemy_type())
+                self.current_wave[index] -= 1
+                return False
+
+        if self.enemys:
+            return False
+        if self.wave + 1 == len(waves):
+            return True
+
+        self.wave += 1
+        self.current_wave = waves[self.wave][:]
+        self.pause = True
+        self.playPauseButton.paused = True
+        return False
+
+    def show_victory(self):
+        pygame.mixer.music.stop()
+        message = self.life_font.render("Victory! Click or press a key for menu", True,
+                                        (255, 255, 255), (25, 35, 45))
+        self.win.blit(message, message.get_rect(center=self.win.get_rect().center))
+        pygame.display.update()
+        while True:
+            event = pygame.event.wait()
+            if event.type == pygame.QUIT:
+                pygame.event.post(event)  # Let the main menu close the window.
+                return
+            if event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONUP):
+                return
 
     def run(self):
         pygame.mixer.music.play(loops=-1)
@@ -114,7 +129,9 @@ class Game:
                 # gen monsters
                 if time.time() - self.timer >= random.randrange(1,6)/3:
                     self.timer = time.time()
-                    self.gen_enemies()
+                    if self.gen_enemies():
+                        self.show_victory()
+                        return
 
             pos = pygame.mouse.get_pos()
 
